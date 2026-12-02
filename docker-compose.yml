@@ -1,15 +1,44 @@
-version: '3.8'
+version: "3.8"
 
 services:
+  mysql:
+    image: mysql:5.7
+    container_name: mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: devops
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin
+    volumes:
+      - ./mysql-data:/var/lib/mysql
+      - ./message.sql:/docker-entrypoint-initdb.d/message.sql  
+    networks:
+      - twotier
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
-  flaskapp:
-    build: 
+  flask-app:
+    flaskapp:
+    build:
       context: .
     container_name: flaskapp
+    #image: Un/two-tier-flask-app:latest
+    container_name: flask-app
     ports:
       - "5000:5000"
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DB: devops
     depends_on:
       - mysql
+    networks:
+      - twotier
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
@@ -18,25 +47,5 @@ services:
       retries: 5
       start_period: 30s
 
-    networks:
-      - two-tier
-
-  mysql:
-    image: mysql:5.7
-    container_name: mysql
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: devops
-    ports:
-      - "3306:3306"
-    volumes:
-      - mysql-data:/var/lib/mysql
-
-    networks:
-      - two-tier
-
-volumes:
-  mysql-data:
-
 networks:
-  two-tier:
+  twotier:
